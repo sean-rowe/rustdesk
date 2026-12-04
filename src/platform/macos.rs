@@ -50,6 +50,14 @@ use verified_dmg::{
 // macOS boolean_t is defined as `int` in <mach/boolean.h>
 type BooleanT = hbb_common::libc::c_int;
 
+// The bundle, its executable, the launchd jobs and the config folders are all named from
+// `get_app_name()`, so this must equal PRODUCT_NAME in flutter/macos/Runner/Configs/AppInfo.xcconfig.
+pub const APP_NAME: &str = "Tether";
+
+pub fn set_app_name() {
+    *hbb_common::config::APP_NAME.write().unwrap() = APP_NAME.to_owned();
+}
+
 static PRIVILEGES_SCRIPTS_DIR: Dir =
     include_dir!("$CARGO_MANIFEST_DIR/src/platform/privileges_scripts");
 static mut LATEST_SEED: i32 = 0;
@@ -2152,6 +2160,33 @@ pub(crate) fn get_bundle_id() -> Option<String> {
             .to_string_lossy()
             .to_string();
         Some(bundle_id_str)
+    }
+}
+
+#[cfg(test)]
+mod app_name_tests {
+    const APP_INFO_XCCONFIG: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/flutter/macos/Runner/Configs/AppInfo.xcconfig"
+    ));
+    const PRODUCT_NAME_KEY: &str = "PRODUCT_NAME";
+
+    fn xcconfig_product_name() -> Option<&'static str> {
+        APP_INFO_XCCONFIG.lines().find_map(|line| {
+            let (key, value) = line.split_once('=')?;
+
+            (key.trim() == PRODUCT_NAME_KEY).then(|| value.trim())
+        })
+    }
+
+    #[test]
+    fn app_name_matches_bundle_product_name() {
+        assert_eq!(xcconfig_product_name(), Some(super::APP_NAME));
+    }
+
+    #[test]
+    fn app_name_is_valid_for_install() {
+        assert!(super::validate_install_app_name(super::APP_NAME).is_ok());
     }
 }
 
